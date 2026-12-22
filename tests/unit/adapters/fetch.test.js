@@ -2105,6 +2105,21 @@ describe.runIf(typeof fetch === 'function')('supports fetch with nodejs', () => 
       assert.strictEqual(data, 'M');
     });
 
+    it('checks data URL size before calling fetch even without URL credentials', async () => {
+      const fetch = vi.fn(async () => new Response('abc'));
+      const client = axios.create({ adapter: 'fetch', env: { fetch }, maxContentLength: 3 });
+
+      for (const scheme of ['data', 'DATA', 'DaTa']) {
+        await assert.rejects(client.get(`${scheme}://,abcd`), {
+          code: AxiosError.ERR_BAD_RESPONSE,
+          message: 'maxContentLength size of 3 exceeded',
+        });
+      }
+      assert.strictEqual(fetch.mock.calls.length, 0);
+      assert.strictEqual((await client.get('data://,abc')).data, 'abc');
+      assert.strictEqual(fetch.mock.calls.length, 1);
+    });
+
     it('should reject a data: URL whose body size exceeds maxContentLength (non-base64)', async () => {
       const dataUrl = 'data:text/plain,' + 'X'.repeat(4096);
 
